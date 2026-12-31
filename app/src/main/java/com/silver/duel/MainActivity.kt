@@ -49,6 +49,7 @@ fun SilverDuelApp() {
     var shield by remember { mutableIntStateOf(0) }
     var nextCardBonus by remember { mutableIntStateOf(0) }
     var burnDamage by remember { mutableIntStateOf(0) }
+    var burnTurns by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("تمدن خود را انتخاب کن و وارد نبرد شو.") }
     var hand by remember { mutableStateOf(cards.shuffled().take(5)) }
     var campaignUnlocked by rememberSaveable { mutableIntStateOf(1) }
@@ -81,7 +82,7 @@ fun SilverDuelApp() {
                         GoldButton("${if (unlocked) "مرحله $level" else "🔒 مرحله $level"}  •  $title", Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                             if (unlocked) {
                                 campaignMission = level; campaignMode = true
-                                playerHp = 30; enemyHp = 24 + level * 6; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0
+                                playerHp = 30; enemyHp = 24 + level * 6; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; burnTurns = 0
                                 hand = cards.shuffled().take(5); message = "مأموریت $level آغاز شد."; screen = "civil"
                             }
                         }
@@ -93,15 +94,16 @@ fun SilverDuelApp() {
                     Text("انتخاب تمدن", color = Gold, fontSize = 22.sp)
                     listOf("ایران باستان", "امپراتوری روم", "مصر باستان").forEach { name ->
                         GoldButton(name, Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                            civilization = name; playerHp = 30; if (!campaignMode) enemyHp = 30; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; hand = cards.shuffled().take(5); screen = "battle"
+                            civilization = name; playerHp = 30; if (!campaignMode) enemyHp = 30; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; burnTurns = 0; hand = cards.shuffled().take(5); screen = "battle"
                         }
                     }
                     TextButton(onClick = { screen = "home" }) { Text("بازگشت", color = Cream) }
                 }
                 "battle" -> {
                     Text("${if (campaignMode) "مرحله $campaignMission کمپین" else "نبرد آزاد"} • $civilization", color = Gold, fontSize = 17.sp)
+                    Text(when (civilization) { "ایران باستان" -> "توان تمدن: حمله‌ها +۱ قدرت"; "امپراتوری روم" -> "توان تمدن: دفاع‌ها +۱ سپر"; else -> "توان تمدن: جادوها +۱ آسیب" }, color = Gold, fontSize = 11.sp)
                     Spacer(Modifier.height(12.dp))
-                    HealthPanel("حریف هوش مصنوعی", enemyHp)
+                    HealthPanel("حریف هوش مصنوعی", enemyHp, if (campaignMode) 24 + campaignMission * 6 else 30)
                     Spacer(Modifier.height(10.dp))
                     HealthPanel("قهرمان تو", playerHp)
                     Text("نوبت $turn  •  انرژی: $energy", color = Gold, fontSize = 18.sp, modifier = Modifier.padding(12.dp))
@@ -112,7 +114,12 @@ fun SilverDuelApp() {
                         items(hand) { card ->
                             CardTile(card, enabled = energy >= card.cost && playerHp > 0 && enemyHp > 0) {
                                 energy -= card.cost
-                                val effectivePower = card.power + nextCardBonus
+                                val factionBonus = when {
+                                    civilization == "ایران باستان" && card.type == "حمله" -> 1
+                                    civilization == "مصر باستان" && card.type == "جادو" -> 1
+                                    else -> 0
+                                }
+                                val effectivePower = card.power + nextCardBonus + factionBonus
                                 when (card.type) {
                                     "حمله", "جادو" -> {
                                         enemyHp = (enemyHp - effectivePower).coerceAtLeast(0)
@@ -120,11 +127,12 @@ fun SilverDuelApp() {
                                         nextCardBonus = 0
                                         if (card.name in listOf("آتش مقدس", "خشم رع", "کاهن اسرارآمیز", "مومیایی نفرین‌شده", "مار آشوب")) {
                                             burnDamage = maxOf(burnDamage, 2)
-                                            message += " اثر آتش/نفرین فعال شد."
+                                            burnTurns = maxOf(burnTurns, 2)
+                                            message += " اثر آتش/نفرین برای ۲ نوبت فعال شد."
                                         }
                                     }
                                     "دفاع" -> {
-                                        val defense = effectivePower + if (card.name == "دیوار سپرها") 2 else 0
+                                        val defense = effectivePower + if (card.name == "دیوار سپرها") 2 else 0 + if (civilization == "امپراتوری روم") 1 else 0
                                         shield += defense
                                         nextCardBonus = 0
                                         message = "${defense} واحد سپر فعال شد."
@@ -155,9 +163,11 @@ fun SilverDuelApp() {
                     Spacer(Modifier.height(12.dp))
                     GoldButton("پایان نوبت و حمله حریف", Modifier.fillMaxWidth()) {
                         if (enemyHp > 0 && playerHp > 0) {
-                            if (burnDamage > 0) {
+                            if (burnDamage > 0 && burnTurns > 0) {
                                 enemyHp = (enemyHp - burnDamage).coerceAtLeast(0)
-                                message = "اثر آتش و نفرین ${burnDamage} آسیب دیگر وارد کرد."
+                                burnTurns -= 1
+                                message = "اثر آتش و نفرین ${burnDamage} آسیب وارد کرد؛ $burnTurns نوبت باقی ماند."
+                                if (burnTurns == 0) burnDamage = 0
                             }
                             if (enemyHp == 0) {
                                 message = "پیروز شدی! اثر ویژه کارت دشمن را از پا درآورد."
@@ -198,12 +208,12 @@ fun GoldButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit
 }
 
 @Composable
-fun HealthPanel(label: String, hp: Int) {
+fun HealthPanel(label: String, hp: Int, maxHp: Int = 30) {
     Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(12.dp)).padding(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, color = Cream); Text("$hp / 30", color = Gold, fontWeight = FontWeight.Bold)
+            Text(label, color = Cream); Text("$hp / $maxHp", color = Gold, fontWeight = FontWeight.Bold)
         }
-        LinearProgressIndicator(progress = { hp / 30f }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), color = Gold, trackColor = Color.DarkGray)
+        LinearProgressIndicator(progress = { (hp.toFloat() / maxHp.coerceAtLeast(1)).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), color = Gold, trackColor = Color.DarkGray)
     }
 }
 
