@@ -143,12 +143,13 @@ fun SilverDuelApp() {
                                 val effectivePower = card.power + nextCardBonus + factionBonus
                                 when (card.type) {
                                     "حمله", "جادو" -> {
-                                        val pierce = if (card.name == "کماندار پارسی") minOf(enemyShield, 2) else 0
+                                        val pierce = if (card.name == "کماندار پارسی") minOf(enemyShield, 2, effectivePower) else 0
                                         enemyShield -= pierce
-                                        val blocked = minOf(enemyShield, effectivePower)
+                                        val blocked = minOf(enemyShield, (effectivePower - pierce).coerceAtLeast(0))
                                         enemyShield -= blocked
-                                        enemyHp = (enemyHp - (effectivePower - blocked + pierce)).coerceAtLeast(0)
-                                        message = "${card.name}، ${effectivePower - blocked + pierce} آسیب وارد کرد؛ ${pierce} سپر را دور زد و $blocked دفع شد."
+                                        val dealt = effectivePower - blocked
+                                        enemyHp = (enemyHp - dealt).coerceAtLeast(0)
+                                        message = "${card.name}، $dealt آسیب وارد کرد؛ $pierce سپر را دور زد و $blocked دفع شد."
                                         nextCardBonus = 0
                                         if (card.name in listOf("آتش مقدس", "خشم رع", "کاهن اسرارآمیز", "مومیایی نفرین‌شده", "مار آشوب")) {
                                             burnDamage = maxOf(burnDamage, 2)
@@ -225,10 +226,13 @@ fun SilverDuelApp() {
                                     enemyNextBonus = 0
                                     when (enemyCard.type) {
                                         "حمله", "جادو" -> {
-                                            val blocked = minOf(shield, power)
+                                            val pierce = if (enemyCard.name == "کماندار پارسی") minOf(shield, 2, power) else 0
+                                            shield -= pierce
+                                            val blocked = minOf(shield, (power - pierce).coerceAtLeast(0))
                                             shield -= blocked
-                                            playerHp = (playerHp - (power - blocked)).coerceAtLeast(0)
-                                            message = "حریف کارت ${enemyCard.name} را بازی کرد: ${power - blocked} آسیب؛ سپر تو $blocked را دفع کرد."
+                                            val dealt = power - blocked
+                                            playerHp = (playerHp - dealt).coerceAtLeast(0)
+                                            message = "حریف کارت ${enemyCard.name} را بازی کرد: $dealt آسیب؛ $pierce سپر را دور زد و $blocked دفع شد."
                                         }
                                         "دفاع" -> {
                                             enemyShield += power + if (enemyCard.name == "دیوار سپرها") 2 else 0
