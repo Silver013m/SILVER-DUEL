@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -190,7 +191,14 @@ fun SilverDuelApp() {
                             }
                             if (enemyHp == 0) {
                                 message = "پیروز شدی! اثر ویژه کارت دشمن را از پا درآورد."
-                                if (campaignMode) campaignUnlocked = maxOf(campaignUnlocked, (campaignMission + 1).coerceAtMost(5))
+                                if (campaignMode) {
+                                    campaignUnlocked = maxOf(campaignUnlocked, (campaignMission + 1).coerceAtMost(5))
+                                    if (!clearedMissions.split(",").contains(campaignMission.toString())) {
+                                        coins += 50
+                                        clearedMissions = listOf(clearedMissions, campaignMission.toString()).filter { it.isNotBlank() }.joinToString(",")
+                                        message += "  •  ۵۰ سکه پاداش گرفتی!"
+                                    }
+                                }
                             } else {
                                 val rawDamage = if (playerHp <= 12) Random.nextInt(6, 9) else Random.nextInt(3, 7)
                                 val blocked = minOf(shield, rawDamage)
