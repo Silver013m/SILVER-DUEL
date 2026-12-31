@@ -28,7 +28,16 @@ private val Panel = Color(0xFF191510)
 private val Gold = Color(0xFFD4AF37)
 private val Cream = Color(0xFFF2E8CF)
 
-data class DuelCard(val name: String, val cost: Int, val power: Int, val type: String, val text: String)
+data class DuelCard(val name: String, val cost: Int, val power: Int, val type: String, val text: String) {
+    val rarity: String
+        get() = when (name) {
+            "رستم دستان", "آنوبیس" -> "افسانه‌ای"
+            "سیمرغ افسانه‌ای", "امپراتور", "ابوالهول", "مار آشوب" -> "حماسی"
+            "فرمانده شاهنشاهی", "فیل جنگی", "آتش مقدس", "ژنرال افسانه‌ای", "ایزیس", "خشم رع" -> "نادر"
+            "سواره‌نظام سنگین", "شاهزاده پارسی", "گارد امپراتوری", "منجنیق جنگی", "عقاب امپراتوری", "کاهن اسرارآمیز", "مومیایی نفرین‌شده", "فرعون بزرگ" -> "غیرمعمول"
+            else -> "معمولی"
+        }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -190,7 +199,32 @@ fun SilverDuelApp() {
                 }
                 "collection" -> {
                     Text("مجموعه کارت‌ها", color = Gold, fontSize = 22.sp)
-                    cards.forEach { Text("${it.name}  •  انرژی ${it.cost}  •  قدرت ${it.power}", color = Cream, modifier = Modifier.padding(8.dp)) }
+                    Text("۳۰ کارت از سه تمدن • ۵ سطح کمیابی", color = Cream, fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        listOf("معمولی", "غیرمعمول", "نادر", "حماسی", "افسانه‌ای").forEach { rarity ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("${cards.count { it.rarity == rarity }}", color = rarityColor(rarity), fontWeight = FontWeight.Bold)
+                                Text(rarity, color = Cream, fontSize = 8.sp)
+                            }
+                        }
+                    }
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                        items(cards) { card ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                                    .background(Panel, RoundedCornerShape(10.dp))
+                                    .border(1.dp, rarityColor(card.rarity).copy(alpha = 0.8f), RoundedCornerShape(10.dp))
+                                    .padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(card.name, color = Gold, fontWeight = FontWeight.Bold)
+                                    Text("${card.type} • ${card.rarity}", color = rarityColor(card.rarity), fontSize = 11.sp)
+                                }
+                                Text("انرژی ${card.cost}  |  قدرت ${card.power}", color = Cream, fontSize = 10.sp)
+                            }
+                        }
+                    }
                     TextButton(onClick = { screen = "home" }) { Text("بازگشت", color = Cream) }
                 }
                 else -> {
@@ -239,13 +273,13 @@ fun CardTile(card: DuelCard, enabled: Boolean, onClick: () -> Unit) {
         Modifier.width(154.dp).height(222.dp)
             .clip(RoundedCornerShape(15.dp))
             .background(Brush.verticalGradient(listOf(Color(0xFF30271B), Color(0xFF100F0D), Color(0xFF070707))))
-            .border(2.dp, Gold, RoundedCornerShape(15.dp))
+            .border(2.dp, rarityColor(card.rarity), RoundedCornerShape(15.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("✦ SILVER ✦", color = Gold, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            Text("✦ ${card.rarity} ✦", color = rarityColor(card.rarity), fontSize = 8.sp, fontWeight = FontWeight.Bold)
             Box(Modifier.size(27.dp).background(Gold, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
                 Text("${card.cost}", color = Black, fontWeight = FontWeight.Black, fontSize = 14.sp)
             }
