@@ -64,6 +64,9 @@ fun SilverDuelApp() {
     var campaignUnlocked by rememberSaveable { mutableIntStateOf(1) }
     var campaignMission by rememberSaveable { mutableIntStateOf(1) }
     var campaignMode by remember { mutableStateOf(false) }
+    var coins by rememberSaveable { mutableIntStateOf(100) }
+    var upgradeData by rememberSaveable { mutableStateOf("") }
+    var clearedMissions by rememberSaveable { mutableStateOf("") }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Gold, background = Black, surface = Panel)) {
         Column(Modifier.fillMaxSize().background(Black).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -74,7 +77,7 @@ fun SilverDuelApp() {
                 "home" -> {
                     Text("نبرد تمدن‌های باستانی", color = Cream, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(20.dp))
-                    listOf("کمپین داستانی" to "campaign", "نبرد آزاد" to "civil", "مجموعه کارت‌ها" to "collection", "آنلاین (به‌زودی)" to "online").forEach { (label, target) ->
+                    listOf("کمپین داستانی" to "campaign", "نبرد آزاد" to "civil", "مجموعه کارت‌ها" to "collection", "ارتقای کارت‌ها" to "upgrade", "آنلاین (به‌زودی)" to "online").forEach { (label, target) ->
                         GoldButton(label, Modifier.fillMaxWidth().padding(vertical = 6.dp)) { screen = target }
                     }
                     Spacer(Modifier.weight(1f))
@@ -92,7 +95,7 @@ fun SilverDuelApp() {
                             if (unlocked) {
                                 campaignMission = level; campaignMode = true
                                 playerHp = 30; enemyHp = 24 + level * 6; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; burnTurns = 0
-                                hand = cards.shuffled().take(5); message = "مأموریت $level آغاز شد."; screen = "civil"
+                                hand = cards.shuffled().take(5).map { applyCardUpgrade(it, upgradeData) }; message = "مأموریت $level آغاز شد."; screen = "civil"
                             }
                         }
                     }
@@ -164,7 +167,14 @@ fun SilverDuelApp() {
                                     }
                                 }
                                 hand = hand - card
-                                if (enemyHp == 0) { message = "پیروز شدی! تمدن تو فاتح میدان شد."; if (campaignMode) campaignUnlocked = maxOf(campaignUnlocked, (campaignMission + 1).coerceAtMost(5)) }
+                                if (enemyHp == 0) { message = "پیروز شدی! تمدن تو فاتح میدان شد."; if (campaignMode) {
+                                    campaignUnlocked = maxOf(campaignUnlocked, (campaignMission + 1).coerceAtMost(5))
+                                    if (!clearedMissions.split(",").contains(campaignMission.toString())) {
+                                        coins += 50
+                                        clearedMissions = listOf(clearedMissions, campaignMission.toString()).filter { it.isNotBlank() }.joinToString(",")
+                                        message += "  •  ۵۰ سکه پاداش گرفتی!"
+                                    }
+                                } }
                                 else if (hand.isEmpty()) hand = cards.shuffled().take(5)
                             }
                         }
@@ -190,12 +200,45 @@ fun SilverDuelApp() {
                                 turn += 1
                                 energy = (energy + 2).coerceAtMost(10)
                                 if (playerHp == 0) message = "شکست خوردی؛ دوباره تلاش کن."
-                                else { message = if (rawDamage >= 6) "حریف ضربه سنگین زد: $rawDamage آسیب؛ سپر $blocked را دفع کرد." else "حریف $rawDamage آسیب زد؛ سپر $blocked را دفع کرد. نوبت توست."; hand = (hand + cards.random()).take(7) }
+                                else { message = if (rawDamage >= 6) "حریف ضربه سنگین زد: $rawDamage آسیب؛ سپر $blocked را دفع کرد." else "حریف $rawDamage آسیب زد؛ سپر $blocked را دفع کرد. نوبت توست."; hand = (hand + applyCardUpgrade(cards.random(), upgradeData)).take(7) }
                             }
                         }
                     }
                     TextButton(onClick = { campaignMode = false; screen = "home" }) { Text("خروج از نبرد", color = Cream) }
                     if (playerHp == 0 || enemyHp == 0) GoldButton("نبرد دوباره", Modifier.fillMaxWidth()) { playerHp = 30; enemyHp = if (campaignMode) 24 + campaignMission * 6 else 30; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; burnTurns = 0; hand = cards.shuffled().take(5); message = "نبرد تازه آغاز شد." }
+                }
+                "upgrade" -> {
+                    Text("کارگاه ارتقای کارت", color = Gold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("سکه‌ها: $coins  •  هر ارتقا ۳۰ سکه • حداکثر ۳ سطح", color = Gold, fontSize = 12.sp)
+                    Text("با پیروزی در هر مأموریت کمپین، ۵۰ سکه دریافت می‌کنی.", color = Cream, fontSize = 11.sp)
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                        items(cards) { card ->
+                            val level = upgradeData.split("~").count { it == card.name }
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                                    .background(Panel, RoundedCornerShape(10.dp))
+                                    .border(1.dp, rarityColor(card.rarity), RoundedCornerShape(10.dp))
+                                    .padding(9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(card.name, color = Gold, fontWeight = FontWeight.Bold)
+                                    Text("قدرت پایه ${card.power}  •  سطح ارتقا $level/3", color = Cream, fontSize = 10.sp)
+                                }
+                                Button(
+                                    onClick = {
+                                        if (coins >= 30 && level < 3) {
+                                            coins -= 30
+                                            upgradeData = if (upgradeData.isBlank()) card.name else "$upgradeData~${card.name}"
+                                        }
+                                    },
+                                    enabled = coins >= 30 && level < 3,
+                                    colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Black, disabledContainerColor = Color.DarkGray)
+                                ) { Text(if (level == 3) "حداکثر" else "ارتقا +۱") }
+                            }
+                        }
+                    }
+                    TextButton(onClick = { screen = "home" }) { Text("بازگشت", color = Cream) }
                 }
                 "collection" -> {
                     Text("مجموعه کارت‌ها", color = Gold, fontSize = 22.sp)
@@ -221,7 +264,7 @@ fun SilverDuelApp() {
                                     Text(card.name, color = Gold, fontWeight = FontWeight.Bold)
                                     Text("${card.type} • ${card.rarity}", color = rarityColor(card.rarity), fontSize = 11.sp)
                                 }
-                                Text("انرژی ${card.cost}  |  قدرت ${card.power}", color = Cream, fontSize = 10.sp)
+                                Text("انرژی ${card.cost}  |  قدرت ${card.power + upgradeData.split("~").count { it == card.name }}", color = Cream, fontSize = 10.sp)
                             }
                         }
                     }
