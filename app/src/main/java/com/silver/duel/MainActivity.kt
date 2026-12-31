@@ -1,0 +1,160 @@
+package com.silver.duel
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.random.Random
+
+private val Black = Color(0xFF090909)
+private val Panel = Color(0xFF191510)
+private val Gold = Color(0xFFD4AF37)
+private val Cream = Color(0xFFF2E8CF)
+
+data class DuelCard(val name: String, val cost: Int, val power: Int, val type: String, val text: String)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { SilverDuelApp() }
+    }
+}
+
+@Composable
+fun SilverDuelApp() {
+    val cards = remember { listOf(
+        DuelCard("سرباز جاویدان", 2, 4, "حمله", "جنگجوی وفادار ایران"),
+        DuelCard("کماندار پارسی", 2, 3, "حمله", "عبور از ۲ دفاع"),
+        DuelCard("سپر رومی", 2, 5, "دفاع", "کاهش آسیب بعدی"),
+        DuelCard("کاهن مصر", 3, 3, "جادو", "آسیب جادویی"),
+        DuelCard("پزشک سلطنتی", 2, 6, "درمان", "بازیابی سلامتی"),
+        DuelCard("سواره‌نظام", 3, 6, "حمله", "یورش سنگین")
+    ) }
+    var screen by remember { mutableStateOf("home") }
+    var civilization by remember { mutableStateOf("ایران باستان") }
+    var playerHp by remember { mutableIntStateOf(30) }
+    var enemyHp by remember { mutableIntStateOf(30) }
+    var energy by remember { mutableIntStateOf(3) }
+    var turn by remember { mutableIntStateOf(1) }
+    var message by remember { mutableStateOf("تمدن خود را انتخاب کن و وارد نبرد شو.") }
+    var hand by remember { mutableStateOf(cards.shuffled().take(5)) }
+
+    MaterialTheme(colorScheme = darkColorScheme(primary = Gold, background = Black, surface = Panel)) {
+        Column(Modifier.fillMaxSize().background(Black).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("SILVER DUEL", color = Gold, fontSize = 30.sp, fontWeight = FontWeight.Black)
+            Text("THE AGE OF ANCIENT WARRIORS", color = Cream, fontSize = 10.sp, letterSpacing = 2.sp)
+            Spacer(Modifier.height(24.dp))
+            when (screen) {
+                "home" -> {
+                    Text("نبرد تمدن‌های باستانی", color = Cream, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(20.dp))
+                    listOf("شروع نبرد" to "civil", "مجموعه کارت‌ها" to "collection", "آنلاین (به‌زودی)" to "online").forEach { (label, target) ->
+                        GoldButton(label, Modifier.fillMaxWidth().padding(vertical = 6.dp)) { screen = target }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text("نسخه آزمایشی 0.1.0", color = Color.Gray)
+                }
+                "civil" -> {
+                    Text("انتخاب تمدن", color = Gold, fontSize = 22.sp)
+                    listOf("ایران باستان", "امپراتوری روم", "مصر باستان").forEach { name ->
+                        GoldButton(name, Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                            civilization = name; playerHp = 30; enemyHp = 30; energy = 3; turn = 1; hand = cards.shuffled().take(5); screen = "battle"
+                        }
+                    }
+                    TextButton(onClick = { screen = "home" }) { Text("بازگشت", color = Cream) }
+                }
+                "battle" -> {
+                    Text("نبرد در تمدن $civilization", color = Gold, fontSize = 17.sp)
+                    Spacer(Modifier.height(12.dp))
+                    HealthPanel("حریف هوش مصنوعی", enemyHp)
+                    Spacer(Modifier.height(10.dp))
+                    HealthPanel("قهرمان تو", playerHp)
+                    Text("نوبت $turn  •  انرژی: $energy", color = Gold, fontSize = 18.sp, modifier = Modifier.padding(12.dp))
+                    Text(message, color = Cream, fontSize = 13.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Text("کارت‌های دست تو", color = Gold, fontWeight = FontWeight.Bold)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                        items(hand) { card ->
+                            CardTile(card, enabled = energy >= card.cost && playerHp > 0 && enemyHp > 0) {
+                                energy -= card.cost
+                                when (card.type) {
+                                    "حمله", "جادو" -> enemyHp = (enemyHp - card.power).coerceAtLeast(0)
+                                    "دفاع" -> message = "سپر تو برای حمله بعدی آماده شد؛ (دفاع آزمایشی)."
+                                    "درمان" -> playerHp = (playerHp + card.power).coerceAtMost(30)
+                                }
+                                hand = hand - card
+                                if (enemyHp == 0) message = "پیروز شدی! تمدن تو فاتح میدان شد."
+                                else if (hand.isEmpty()) hand = cards.shuffled().take(5)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    GoldButton("پایان نوبت و حمله حریف", Modifier.fillMaxWidth()) {
+                        if (enemyHp > 0 && playerHp > 0) {
+                            val damage = Random.nextInt(3, 7)
+                            playerHp = (playerHp - damage).coerceAtLeast(0)
+                            turn += 1
+                            energy = (energy + 2).coerceAtMost(10)
+                            if (playerHp == 0) message = "شکست خوردی؛ دوباره تلاش کن."
+                            else message = "حریف $damage آسیب وارد کرد. نوبت توست."
+                        }
+                    }
+                    TextButton(onClick = { screen = "home" }) { Text("خروج از نبرد", color = Cream) }
+                    if (playerHp == 0 || enemyHp == 0) GoldButton("نبرد دوباره", Modifier.fillMaxWidth()) { playerHp = 30; enemyHp = 30; energy = 3; turn = 1; hand = cards.shuffled().take(5); message = "نبرد تازه آغاز شد." }
+                }
+                "collection" -> {
+                    Text("مجموعه کارت‌ها", color = Gold, fontSize = 22.sp)
+                    cards.forEach { Text("${it.name}  •  انرژی ${it.cost}  •  قدرت ${it.power}", color = Cream, modifier = Modifier.padding(8.dp)) }
+                    TextButton(onClick = { screen = "home" }) { Text("بازگشت", color = Cream) }
+                }
+                else -> {
+                    Text("نبرد آنلاین در مرحله بعد با سرور و همگام‌سازی بازیکنان فعال می‌شود.", color = Cream)
+                    TextButton(onClick = { screen = "home" }) { Text("بازگشت", color = Gold) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun GoldButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Button(onClick = onClick, modifier = modifier, colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Black), shape = RoundedCornerShape(12.dp)) { Text(label, fontWeight = FontWeight.Bold) }
+}
+
+@Composable
+fun HealthPanel(label: String, hp: Int) {
+    Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(12.dp)).padding(12.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, color = Cream); Text("$hp / 30", color = Gold, fontWeight = FontWeight.Bold)
+        }
+        LinearProgressIndicator(progress = { hp / 30f }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), color = Gold, trackColor = Color.DarkGray)
+    }
+}
+
+@Composable
+fun CardTile(card: DuelCard, enabled: Boolean, onClick: () -> Unit) {
+    Column(Modifier.width(142.dp).background(Panel, RoundedCornerShape(14.dp)).border(1.dp, Gold, RoundedCornerShape(14.dp)).clickable(enabled = enabled, onClick = onClick).padding(10.dp)) {
+        Text(card.name, color = Gold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Spacer(Modifier.height(12.dp))
+        Text(card.type, color = Cream, fontSize = 12.sp)
+        Spacer(Modifier.height(8.dp))
+        Text("قدرت ${card.power}", color = Gold)
+        Text("انرژی ${card.cost}", color = Cream)
+        Spacer(Modifier.height(8.dp))
+        Text(card.text, color = Color.LightGray, fontSize = 11.sp)
+    }
+}
