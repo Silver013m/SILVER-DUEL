@@ -287,6 +287,19 @@ fun SilverDuelApp() {
     }
 }
 
+private fun applyCardUpgrade(card: DuelCard, upgradeData: String): DuelCard {
+    val level = upgradeData.split("~").count { it == card.name }.coerceAtMost(3)
+    return if (level == 0) card else card.copy(power = card.power + level)
+}
+
+private fun rarityColor(rarity: String): Color = when (rarity) {
+    "افسانه‌ای" -> Color(0xFFFFD700)
+    "حماسی" -> Color(0xFFB47BDE)
+    "نادر" -> Color(0xFF4FA3D9)
+    "غیرمعمول" -> Color(0xFF62B879)
+    else -> Color(0xFFB8B8B8)
+}
+
 @Composable
 fun GoldButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Button(onClick = onClick, modifier = modifier, colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Black), shape = RoundedCornerShape(12.dp)) { Text(label, fontWeight = FontWeight.Bold) }
