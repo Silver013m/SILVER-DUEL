@@ -16,6 +16,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -169,14 +171,53 @@ fun HealthPanel(label: String, hp: Int) {
 
 @Composable
 fun CardTile(card: DuelCard, enabled: Boolean, onClick: () -> Unit) {
-    Column(Modifier.width(142.dp).background(Panel, RoundedCornerShape(14.dp)).border(1.dp, Gold, RoundedCornerShape(14.dp)).clickable(enabled = enabled, onClick = onClick).padding(10.dp)) {
-        Text(card.name, color = Gold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        Spacer(Modifier.height(12.dp))
-        Text(card.type, color = Cream, fontSize = 12.sp)
-        Spacer(Modifier.height(8.dp))
-        Text("قدرت ${card.power}", color = Gold)
-        Text("انرژی ${card.cost}", color = Cream)
-        Spacer(Modifier.height(8.dp))
-        Text(card.text, color = Color.LightGray, fontSize = 11.sp)
+    val accent = when (card.type) {
+        "حمله" -> Color(0xFFC65A45)
+        "دفاع" -> Color(0xFF5795B5)
+        "درمان" -> Color(0xFF6DAD75)
+        "جادو" -> Color(0xFF9B78C9)
+        "تقویت" -> Color(0xFFD4AF37)
+        else -> Color(0xFFCE9A50)
+    }
+    val emblem = when (card.type) {
+        "حمله" -> "⚔"
+        "دفاع" -> "🛡"
+        "درمان" -> "✚"
+        "جادو" -> "✦"
+        "تقویت" -> "♛"
+        else -> "☼"
+    }
+    Column(
+        Modifier.width(154.dp).height(222.dp)
+            .clip(RoundedCornerShape(15.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF30271B), Color(0xFF100F0D), Color(0xFF070707))))
+            .border(2.dp, Gold, RoundedCornerShape(15.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("✦ SILVER ✦", color = Gold, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.size(27.dp).background(Gold, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                Text("${card.cost}", color = Black, fontWeight = FontWeight.Black, fontSize = 14.sp)
+            }
+        }
+        Spacer(Modifier.height(5.dp))
+        Box(
+            Modifier.fillMaxWidth().height(78.dp)
+                .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.35f), Color(0xFF17130F))), RoundedCornerShape(8.dp))
+                .border(1.dp, accent.copy(alpha = 0.8f), RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center
+        ) { Text(emblem, color = accent, fontSize = 42.sp, fontWeight = FontWeight.Black) }
+        Spacer(Modifier.height(6.dp))
+        Text(card.name, color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Black, maxLines = 1)
+        Text(card.type, color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(5.dp))
+        Text(card.text, color = Cream, fontSize = 9.sp, lineHeight = 12.sp, maxLines = 2, minLines = 2)
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("قدرت ${card.power}", color = Cream, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("✧ باستانی", color = Gold, fontSize = 9.sp)
+        }
     }
 }
