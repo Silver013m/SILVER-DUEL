@@ -60,6 +60,7 @@ fun SilverDuelApp() {
     var nextCardBonus by remember { mutableIntStateOf(0) }
     var burnDamage by remember { mutableIntStateOf(0) }
     var burnTurns by remember { mutableIntStateOf(0) }
+    var enemyIntent by rememberSaveable { mutableStateOf("حمله سریع") }
     var message by remember { mutableStateOf("تمدن خود را انتخاب کن و وارد نبرد شو.") }
     var hand by remember { mutableStateOf(cards.shuffled().take(5)) }
     var campaignUnlocked by rememberSaveable { mutableIntStateOf(1) }
@@ -95,7 +96,7 @@ fun SilverDuelApp() {
                         GoldButton("${if (unlocked) "مرحله $level" else "🔒 مرحله $level"}  •  $title", Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                             if (unlocked) {
                                 campaignMission = level; campaignMode = true
-                                playerHp = 30; enemyHp = 24 + level * 6; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; burnTurns = 0
+                                playerHp = 30; enemyHp = 24 + level * 6; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; burnTurns = 0; enemyIntent = "حمله سریع"
                                 hand = cards.shuffled().take(5).map { applyCardUpgrade(it, upgradeData) }; message = "مأموریت $level آغاز شد."; screen = "civil"
                             }
                         }
@@ -107,7 +108,7 @@ fun SilverDuelApp() {
                     Text("انتخاب تمدن", color = Gold, fontSize = 22.sp)
                     listOf("ایران باستان", "امپراتوری روم", "مصر باستان").forEach { name ->
                         GoldButton(name, Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                            civilization = name; playerHp = 30; if (!campaignMode) enemyHp = 30; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; burnTurns = 0; hand = cards.shuffled().take(5); screen = "battle"
+                            civilization = name; playerHp = 30; if (!campaignMode) enemyHp = 30; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; burnTurns = 0; enemyIntent = "حمله سریع"; hand = cards.shuffled().take(5); screen = "battle"
                         }
                     }
                     TextButton(onClick = { screen = "home" }) { Text("بازگشت", color = Cream) }
@@ -121,6 +122,7 @@ fun SilverDuelApp() {
                     HealthPanel("قهرمان تو", playerHp)
                     Text("نوبت $turn  •  انرژی: $energy", color = Gold, fontSize = 18.sp, modifier = Modifier.padding(12.dp))
                     Text(message, color = Cream, fontSize = 13.sp)
+                    Text("نیت حریف: $enemyIntent", color = if (enemyIntent == "ضربه سنگین") Color(0xFFFF765E) else if (enemyIntent == "دفاع تاکتیکی") Color(0xFF75B9E8) else Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(12.dp))
                     Text("کارت‌های دست تو", color = Gold, fontWeight = FontWeight.Bold)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
@@ -200,20 +202,33 @@ fun SilverDuelApp() {
                                     }
                                 }
                             } else {
-                                val rawDamage = if (playerHp <= 12) Random.nextInt(6, 9) else Random.nextInt(3, 7)
-                                val blocked = minOf(shield, rawDamage)
-                                shield -= blocked
-                                val damage = rawDamage - blocked
-                                playerHp = (playerHp - damage).coerceAtLeast(0)
+                                if (enemyIntent == "دفاع تاکتیکی") {
+                                    enemyHp = (enemyHp + 3).coerceAtMost(if (campaignMode) 24 + campaignMission * 6 else 30)
+                                    message = "حریف دفاع تاکتیکی کرد و ۳ سلامتی بازیابی کرد."
+                                } else {
+                                    val rawDamage = when (enemyIntent) {
+                                        "ضربه سنگین" -> Random.nextInt(7, 11)
+                                        else -> Random.nextInt(2, 5)
+                                    }
+                                    val blocked = minOf(shield, rawDamage)
+                                    shield -= blocked
+                                    val damage = rawDamage - blocked
+                                    playerHp = (playerHp - damage).coerceAtLeast(0)
+                                    message = if (enemyIntent == "ضربه سنگین") "حریف ضربه سنگین زد: $rawDamage آسیب؛ سپر $blocked را دفع کرد." else "حریف حمله سریع انجام داد: $rawDamage آسیب؛ سپر $blocked را دفع کرد."
+                                }
                                 turn += 1
                                 energy = (energy + 2).coerceAtMost(10)
                                 if (playerHp == 0) message = "شکست خوردی؛ دوباره تلاش کن."
-                                else { message = if (rawDamage >= 6) "حریف ضربه سنگین زد: $rawDamage آسیب؛ سپر $blocked را دفع کرد." else "حریف $rawDamage آسیب زد؛ سپر $blocked را دفع کرد. نوبت توست."; hand = (hand + applyCardUpgrade(cards.random(), upgradeData)).take(7) }
+                                else {
+                                    enemyIntent = chooseEnemyIntent(playerHp, enemyHp, shield)
+                                    message += " نوبت توست."
+                                    hand = (hand + applyCardUpgrade(cards.random(), upgradeData)).take(7)
+                                }
                             }
                         }
                     }
                     TextButton(onClick = { campaignMode = false; screen = "home" }) { Text("خروج از نبرد", color = Cream) }
-                    if (playerHp == 0 || enemyHp == 0) GoldButton("نبرد دوباره", Modifier.fillMaxWidth()) { playerHp = 30; enemyHp = if (campaignMode) 24 + campaignMission * 6 else 30; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; burnTurns = 0; hand = cards.shuffled().take(5); message = "نبرد تازه آغاز شد." }
+                    if (playerHp == 0 || enemyHp == 0) GoldButton("نبرد دوباره", Modifier.fillMaxWidth()) { playerHp = 30; enemyHp = if (campaignMode) 24 + campaignMission * 6 else 30; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; burnTurns = 0; enemyIntent = "حمله سریع"; hand = cards.shuffled().take(5); message = "نبرد تازه آغاز شد." }
                 }
                 "upgrade" -> {
                     Text("کارگاه ارتقای کارت", color = Gold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -284,6 +299,17 @@ fun SilverDuelApp() {
                 }
             }
         }
+    }
+}
+
+private fun chooseEnemyIntent(playerHp: Int, enemyHp: Int, playerShield: Int): String {
+    val roll = Random.nextInt(100)
+    return when {
+        playerHp <= 12 && playerShield < 4 && roll < 65 -> "ضربه سنگین"
+        enemyHp <= 10 && roll < 55 -> "دفاع تاکتیکی"
+        roll < 35 -> "ضربه سنگین"
+        roll < 60 -> "دفاع تاکتیکی"
+        else -> "حمله سریع"
     }
 }
 
