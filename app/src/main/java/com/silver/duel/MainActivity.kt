@@ -102,6 +102,7 @@ fun SilverDuelApp() {
                                 campaignMission = level; campaignMode = true
                                 playerHp = 30; enemyHp = 24 + level * 6; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; burnTurns = 0; enemyIntent = "آماده‌سازی"
                                 enemyHand = cards.shuffled().take(5); enemyEnergy = 3; enemyShield = 0; enemyNextBonus = 0
+                                enemyIntent = describeEnemyIntent(chooseEnemyCard(enemyHand, enemyEnergy, playerHp, enemyHp))
                                 hand = cards.shuffled().take(5).map { applyCardUpgrade(it, upgradeData) }; message = "مأموریت $level آغاز شد."; screen = "civil"
                             }
                         }
@@ -113,7 +114,7 @@ fun SilverDuelApp() {
                     Text("انتخاب تمدن", color = Gold, fontSize = 22.sp)
                     listOf("ایران باستان", "امپراتوری روم", "مصر باستان").forEach { name ->
                         GoldButton(name, Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                            civilization = name; playerHp = 30; if (!campaignMode) enemyHp = 30; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; burnTurns = 0; enemyIntent = "آماده‌سازی"; enemyHand = cards.shuffled().take(5); enemyEnergy = 3; enemyShield = 0; enemyNextBonus = 0; hand = cards.shuffled().take(5); screen = "battle"
+                            civilization = name; playerHp = 30; if (!campaignMode) enemyHp = 30; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; burnTurns = 0; enemyIntent = "آماده‌سازی"; enemyHand = cards.shuffled().take(5); enemyEnergy = 3; enemyShield = 0; enemyNextBonus = 0; enemyIntent = describeEnemyIntent(chooseEnemyCard(enemyHand, enemyEnergy, playerHp, enemyHp)); hand = cards.shuffled().take(5); screen = "battle"
                         }
                     }
                     TextButton(onClick = { screen = "home" }) { Text("بازگشت", color = Cream) }
@@ -213,7 +214,9 @@ fun SilverDuelApp() {
                                     }
                                 }
                             } else {
-                                val enemyCard = chooseEnemyCard(enemyHand, enemyEnergy, playerHp, enemyHp)
+                                val announcedCardName = enemyIntent.substringBefore(" (")
+                                val enemyCard = enemyHand.firstOrNull { it.name == announcedCardName && it.cost <= enemyEnergy }
+                                    ?: chooseEnemyCard(enemyHand, enemyEnergy, playerHp, enemyHp)
                                 if (enemyCard != null) {
                                     enemyEnergy -= enemyCard.cost
                                     val power = enemyCard.power + enemyNextBonus
