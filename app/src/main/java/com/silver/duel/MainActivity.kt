@@ -132,7 +132,7 @@ fun SilverDuelApp() {
                                         }
                                     }
                                     "دفاع" -> {
-                                        val defense = effectivePower + if (card.name == "دیوار سپرها") 2 else 0 + if (civilization == "امپراتوری روم") 1 else 0
+                                        val defense = effectivePower + (if (card.name == "دیوار سپرها") 2 else 0) + (if (civilization == "امپراتوری روم") 1 else 0)
                                         shield += defense
                                         nextCardBonus = 0
                                         message = "${defense} واحد سپر فعال شد."
