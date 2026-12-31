@@ -36,20 +36,14 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun SilverDuelApp() {
-    val cards = remember { listOf(
-        DuelCard("سرباز جاویدان", 2, 4, "حمله", "جنگجوی وفادار ایران"),
-        DuelCard("کماندار پارسی", 2, 3, "حمله", "عبور از ۲ دفاع"),
-        DuelCard("سپر رومی", 2, 5, "دفاع", "کاهش آسیب بعدی"),
-        DuelCard("کاهن مصر", 3, 3, "جادو", "آسیب جادویی"),
-        DuelCard("پزشک سلطنتی", 2, 6, "درمان", "بازیابی سلامتی"),
-        DuelCard("سواره‌نظام", 3, 6, "حمله", "یورش سنگین")
-    ) }
+    val cards = remember { CardCatalog.cards }
     var screen by remember { mutableStateOf("home") }
     var civilization by remember { mutableStateOf("ایران باستان") }
     var playerHp by remember { mutableIntStateOf(30) }
     var enemyHp by remember { mutableIntStateOf(30) }
     var energy by remember { mutableIntStateOf(3) }
     var turn by remember { mutableIntStateOf(1) }
+    var shield by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("تمدن خود را انتخاب کن و وارد نبرد شو.") }
     var hand by remember { mutableStateOf(cards.shuffled().take(5)) }
 
@@ -72,7 +66,7 @@ fun SilverDuelApp() {
                     Text("انتخاب تمدن", color = Gold, fontSize = 22.sp)
                     listOf("ایران باستان", "امپراتوری روم", "مصر باستان").forEach { name ->
                         GoldButton(name, Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                            civilization = name; playerHp = 30; enemyHp = 30; energy = 3; turn = 1; hand = cards.shuffled().take(5); screen = "battle"
+                            civilization = name; playerHp = 30; enemyHp = 30; energy = 3; turn = 1; shield = 0; hand = cards.shuffled().take(5); screen = "battle"
                         }
                     }
                     TextButton(onClick = { screen = "home" }) { Text("بازگشت", color = Cream) }
@@ -93,8 +87,10 @@ fun SilverDuelApp() {
                                 energy -= card.cost
                                 when (card.type) {
                                     "حمله", "جادو" -> enemyHp = (enemyHp - card.power).coerceAtLeast(0)
-                                    "دفاع" -> message = "سپر تو برای حمله بعدی آماده شد؛ (دفاع آزمایشی)."
-                                    "درمان" -> playerHp = (playerHp + card.power).coerceAtMost(30)
+                                    "دفاع" -> { shield += card.power; message = "${card.power} واحد سپر فعال شد." }
+                                    "درمان" -> { playerHp = (playerHp + card.power).coerceAtMost(30); message = "${card.power} واحد سلامتی بازیابی شد." }
+                                    "ترکیبی" -> { enemyHp = (enemyHp - card.power).coerceAtLeast(0); playerHp = (playerHp + 3).coerceAtMost(30) }
+                                    "تقویت" -> message = card.text
                                 }
                                 hand = hand - card
                                 if (enemyHp == 0) message = "پیروز شدی! تمدن تو فاتح میدان شد."
@@ -105,16 +101,19 @@ fun SilverDuelApp() {
                     Spacer(Modifier.height(12.dp))
                     GoldButton("پایان نوبت و حمله حریف", Modifier.fillMaxWidth()) {
                         if (enemyHp > 0 && playerHp > 0) {
-                            val damage = Random.nextInt(3, 7)
+                            val rawDamage = Random.nextInt(3, 7)
+                            val blocked = minOf(shield, rawDamage)
+                            shield -= blocked
+                            val damage = rawDamage - blocked
                             playerHp = (playerHp - damage).coerceAtLeast(0)
                             turn += 1
                             energy = (energy + 2).coerceAtMost(10)
                             if (playerHp == 0) message = "شکست خوردی؛ دوباره تلاش کن."
-                            else message = "حریف $damage آسیب وارد کرد. نوبت توست."
+                            else { message = "حریف $rawDamage آسیب زد؛ سپر $blocked را دفع کرد. نوبت توست."; hand = (hand + cards.random()).take(7) }
                         }
                     }
                     TextButton(onClick = { screen = "home" }) { Text("خروج از نبرد", color = Cream) }
-                    if (playerHp == 0 || enemyHp == 0) GoldButton("نبرد دوباره", Modifier.fillMaxWidth()) { playerHp = 30; enemyHp = 30; energy = 3; turn = 1; hand = cards.shuffled().take(5); message = "نبرد تازه آغاز شد." }
+                    if (playerHp == 0 || enemyHp == 0) GoldButton("نبرد دوباره", Modifier.fillMaxWidth()) { playerHp = 30; enemyHp = 30; energy = 3; turn = 1; shield = 0; hand = cards.shuffled().take(5); message = "نبرد تازه آغاز شد." }
                 }
                 "collection" -> {
                     Text("مجموعه کارت‌ها", color = Gold, fontSize = 22.sp)
