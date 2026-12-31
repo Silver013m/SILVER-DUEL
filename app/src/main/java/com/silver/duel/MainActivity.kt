@@ -143,10 +143,12 @@ fun SilverDuelApp() {
                                 val effectivePower = card.power + nextCardBonus + factionBonus
                                 when (card.type) {
                                     "حمله", "جادو" -> {
+                                        val pierce = if (card.name == "کماندار پارسی") minOf(enemyShield, 2) else 0
+                                        enemyShield -= pierce
                                         val blocked = minOf(enemyShield, effectivePower)
                                         enemyShield -= blocked
-                                        enemyHp = (enemyHp - (effectivePower - blocked)).coerceAtLeast(0)
-                                        message = "${card.name}، ${effectivePower - blocked} آسیب وارد کرد؛ سپر حریف $blocked را دفع کرد."
+                                        enemyHp = (enemyHp - (effectivePower - blocked + pierce)).coerceAtLeast(0)
+                                        message = "${card.name}، ${effectivePower - blocked + pierce} آسیب وارد کرد؛ ${pierce} سپر را دور زد و $blocked دفع شد."
                                         nextCardBonus = 0
                                         if (card.name in listOf("آتش مقدس", "خشم رع", "کاهن اسرارآمیز", "مومیایی نفرین‌شده", "مار آشوب")) {
                                             burnDamage = maxOf(burnDamage, 2)
@@ -347,14 +349,14 @@ fun SilverDuelApp() {
 private fun chooseEnemyCard(hand: List<DuelCard>, energy: Int, playerHp: Int, enemyHp: Int): DuelCard? {
     return hand.filter { it.cost <= energy }.maxByOrNull { card ->
         val tactical = when (card.type) {
-            "حمله", "جادو" -> if (playerHp <= 12) 8 else 4
-            "دفاع" -> if (enemyHp <= 12) 8 else 1
-            "درمان" -> if (enemyHp <= 18) 10 else -3
-            "ترکیبی" -> if (enemyHp <= 20) 8 else 5
-            "تقویت" -> 0
-            else -> 0
+            "حمله", "جادو" -> 5 + if (playerHp <= 12) 7 else if (playerHp <= 20) 3 else 0
+            "دفاع" -> if (enemyHp <= 12) 7 else 0
+            "درمان" -> if (enemyHp <= 10) 14 else if (enemyHp <= 18) 9 else -10
+            "ترکیبی" -> if (enemyHp <= 20) 8 else 4
+            "تقویت" -> if (hand.any { it.type == "حمله" && it.cost <= energy - card.cost }) 5 else -5
+            else -> -10
         }
-        tactical + card.power - card.cost / 2
+        tactical + card.power - card.cost
     }
 }
 
