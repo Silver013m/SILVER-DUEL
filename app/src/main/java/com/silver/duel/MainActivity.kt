@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -46,6 +47,9 @@ fun SilverDuelApp() {
     var shield by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("تمدن خود را انتخاب کن و وارد نبرد شو.") }
     var hand by remember { mutableStateOf(cards.shuffled().take(5)) }
+    var campaignUnlocked by rememberSaveable { mutableIntStateOf(1) }
+    var campaignMission by rememberSaveable { mutableIntStateOf(1) }
+    var campaignMode by remember { mutableStateOf(false) }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Gold, background = Black, surface = Panel)) {
         Column(Modifier.fillMaxSize().background(Black).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -56,23 +60,42 @@ fun SilverDuelApp() {
                 "home" -> {
                     Text("نبرد تمدن‌های باستانی", color = Cream, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(20.dp))
-                    listOf("شروع نبرد" to "civil", "مجموعه کارت‌ها" to "collection", "آنلاین (به‌زودی)" to "online").forEach { (label, target) ->
+                    listOf("کمپین داستانی" to "campaign", "نبرد آزاد" to "civil", "مجموعه کارت‌ها" to "collection", "آنلاین (به‌زودی)" to "online").forEach { (label, target) ->
                         GoldButton(label, Modifier.fillMaxWidth().padding(vertical = 6.dp)) { screen = target }
                     }
                     Spacer(Modifier.weight(1f))
                     Text("نسخه آزمایشی 0.1.0", color = Color.Gray)
                 }
+                "campaign" -> {
+                    Text("کمپین: افسانه سه تمدن", color = Gold, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text("مأموریت‌ها را به ترتیب فتح کن و به نبردهای دشوارتر برس.", color = Cream, fontSize = 12.sp)
+                    Spacer(Modifier.height(14.dp))
+                    val missions = listOf("آزمون جنگجویان", "محاصره دژ باستانی", "نبرد فرماندهان", "دروازه امپراتوری", "افسانه قهرمانان")
+                    missions.forEachIndexed { index, title ->
+                        val level = index + 1
+                        val unlocked = level <= campaignUnlocked
+                        GoldButton("${if (unlocked) "مرحله $level" else "🔒 مرحله $level"}  •  $title", Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            if (unlocked) {
+                                campaignMission = level; campaignMode = true
+                                playerHp = 30; enemyHp = 24 + level * 6; energy = 3; turn = 1; shield = 0
+                                hand = cards.shuffled().take(5); message = "مأموریت $level آغاز شد."; screen = "civil"
+                            }
+                        }
+                    }
+                    Text("بالاترین مرحله بازشده: $campaignUnlocked از ۵", color = Gold, modifier = Modifier.padding(8.dp))
+                    TextButton(onClick = { screen = "home" }) { Text("بازگشت", color = Cream) }
+                }
                 "civil" -> {
                     Text("انتخاب تمدن", color = Gold, fontSize = 22.sp)
                     listOf("ایران باستان", "امپراتوری روم", "مصر باستان").forEach { name ->
                         GoldButton(name, Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                            civilization = name; playerHp = 30; enemyHp = 30; energy = 3; turn = 1; shield = 0; hand = cards.shuffled().take(5); screen = "battle"
+                            civilization = name; playerHp = 30; if (!campaignMode) enemyHp = 30; energy = 3; turn = 1; shield = 0; hand = cards.shuffled().take(5); screen = "battle"
                         }
                     }
                     TextButton(onClick = { screen = "home" }) { Text("بازگشت", color = Cream) }
                 }
                 "battle" -> {
-                    Text("نبرد در تمدن $civilization", color = Gold, fontSize = 17.sp)
+                    Text("${if (campaignMode) "مرحله $campaignMission کمپین" else "نبرد آزاد"} • $civilization", color = Gold, fontSize = 17.sp)
                     Spacer(Modifier.height(12.dp))
                     HealthPanel("حریف هوش مصنوعی", enemyHp)
                     Spacer(Modifier.height(10.dp))
@@ -93,7 +116,7 @@ fun SilverDuelApp() {
                                     "تقویت" -> message = card.text
                                 }
                                 hand = hand - card
-                                if (enemyHp == 0) message = "پیروز شدی! تمدن تو فاتح میدان شد."
+                                if (enemyHp == 0) { message = "پیروز شدی! تمدن تو فاتح میدان شد."; if (campaignMode) campaignUnlocked = maxOf(campaignUnlocked, (campaignMission + 1).coerceAtMost(5)) }
                                 else if (hand.isEmpty()) hand = cards.shuffled().take(5)
                             }
                         }
@@ -112,8 +135,8 @@ fun SilverDuelApp() {
                             else { message = "حریف $rawDamage آسیب زد؛ سپر $blocked را دفع کرد. نوبت توست."; hand = (hand + cards.random()).take(7) }
                         }
                     }
-                    TextButton(onClick = { screen = "home" }) { Text("خروج از نبرد", color = Cream) }
-                    if (playerHp == 0 || enemyHp == 0) GoldButton("نبرد دوباره", Modifier.fillMaxWidth()) { playerHp = 30; enemyHp = 30; energy = 3; turn = 1; shield = 0; hand = cards.shuffled().take(5); message = "نبرد تازه آغاز شد." }
+                    TextButton(onClick = { campaignMode = false; screen = "home" }) { Text("خروج از نبرد", color = Cream) }
+                    if (playerHp == 0 || enemyHp == 0) GoldButton("نبرد دوباره", Modifier.fillMaxWidth()) { playerHp = 30; enemyHp = if (campaignMode) 24 + campaignMission * 6 else 30; energy = 3; turn = 1; shield = 0; hand = cards.shuffled().take(5); message = "نبرد تازه آغاز شد." }
                 }
                 "collection" -> {
                     Text("مجموعه کارت‌ها", color = Gold, fontSize = 22.sp)
