@@ -61,18 +61,55 @@ fun SilverDuelApp() {
     var burnDamage by remember { mutableIntStateOf(0) }
     var burnTurns by remember { mutableIntStateOf(0) }
     var enemyIntent by rememberSaveable { mutableStateOf("آماده‌سازی") }
-    var enemyHand by remember { mutableStateOf(cards.shuffled().take(5)) }
+    val initialEnemyDeck = remember { cards.shuffled() }
+    var enemyHand by remember { mutableStateOf(initialEnemyDeck.take(5)) }
+    var enemyDrawPile by remember { mutableStateOf(initialEnemyDeck.drop(5)) }
+    var enemyDiscardPile by remember { mutableStateOf(emptyList<DuelCard>()) }
     var enemyEnergy by rememberSaveable { mutableIntStateOf(3) }
     var enemyShield by rememberSaveable { mutableIntStateOf(0) }
     var enemyNextBonus by rememberSaveable { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("تمدن خود را انتخاب کن و وارد نبرد شو.") }
-    var hand by remember { mutableStateOf(cards.shuffled().take(5)) }
+    val initialPlayerDeck = remember { cards.shuffled() }
+    var hand by remember { mutableStateOf(initialPlayerDeck.take(5)) }
+    var playerDrawPile by remember { mutableStateOf(initialPlayerDeck.drop(5)) }
+    var playerDiscardPile by remember { mutableStateOf(emptyList<DuelCard>()) }
     var campaignUnlocked by rememberSaveable { mutableIntStateOf(1) }
     var campaignMission by rememberSaveable { mutableIntStateOf(1) }
     var campaignMode by remember { mutableStateOf(false) }
     var coins by rememberSaveable { mutableIntStateOf(100) }
     var upgradeData by rememberSaveable { mutableStateOf("") }
     var clearedMissions by rememberSaveable { mutableStateOf("") }
+
+    fun resetCardPiles() {
+        val playerShuffled = cards.shuffled()
+        val enemyShuffled = cards.shuffled()
+        hand = playerShuffled.take(5).map { applyCardUpgrade(it, upgradeData) }
+        playerDrawPile = playerShuffled.drop(5)
+        playerDiscardPile = emptyList()
+        enemyHand = enemyShuffled.take(5)
+        enemyDrawPile = enemyShuffled.drop(5)
+        enemyDiscardPile = emptyList()
+    }
+
+    fun drawPlayerCard(): DuelCard? {
+        if (playerDrawPile.isEmpty() && playerDiscardPile.isNotEmpty()) {
+            playerDrawPile = playerDiscardPile.shuffled()
+            playerDiscardPile = emptyList()
+        }
+        val baseCard = playerDrawPile.firstOrNull() ?: return null
+        playerDrawPile = playerDrawPile.drop(1)
+        return applyCardUpgrade(baseCard, upgradeData)
+    }
+
+    fun drawEnemyCard(): DuelCard? {
+        if (enemyDrawPile.isEmpty() && enemyDiscardPile.isNotEmpty()) {
+            enemyDrawPile = enemyDiscardPile.shuffled()
+            enemyDiscardPile = emptyList()
+        }
+        val card = enemyDrawPile.firstOrNull() ?: return null
+        enemyDrawPile = enemyDrawPile.drop(1)
+        return card
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Gold, background = Black, surface = Panel)) {
         Column(Modifier.fillMaxSize().background(Black).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -101,9 +138,9 @@ fun SilverDuelApp() {
                             if (unlocked) {
                                 campaignMission = level; campaignMode = true
                                 playerHp = 30; enemyHp = 24 + level * 6; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; burnTurns = 0; enemyIntent = "آماده‌سازی"
-                                enemyHand = cards.shuffled().take(5); enemyEnergy = 3; enemyShield = 0; enemyNextBonus = 0
+                                resetCardPiles(); enemyEnergy = 3; enemyShield = 0; enemyNextBonus = 0
                                 enemyIntent = describeEnemyIntent(chooseEnemyCard(enemyHand, enemyEnergy, playerHp, enemyHp))
-                                hand = cards.shuffled().take(5).map { applyCardUpgrade(it, upgradeData) }; message = "مأموریت $level آغاز شد."; screen = "civil"
+                                message = "مأموریت $level آغاز شد."; screen = "civil"
                             }
                         }
                     }
@@ -114,7 +151,7 @@ fun SilverDuelApp() {
                     Text("انتخاب تمدن", color = Gold, fontSize = 22.sp)
                     listOf("ایران باستان", "امپراتوری روم", "مصر باستان").forEach { name ->
                         GoldButton(name, Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                            civilization = name; playerHp = 30; if (!campaignMode) enemyHp = 30; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; burnTurns = 0; enemyIntent = "آماده‌سازی"; enemyHand = cards.shuffled().take(5); enemyEnergy = 3; enemyShield = 0; enemyNextBonus = 0; enemyIntent = describeEnemyIntent(chooseEnemyCard(enemyHand, enemyEnergy, playerHp, enemyHp)); hand = cards.shuffled().take(5); screen = "battle"
+                            civilization = name; playerHp = 30; if (!campaignMode) enemyHp = 30; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; burnTurns = 0; enemyIntent = "آماده‌سازی"; resetCardPiles(); enemyEnergy = 3; enemyShield = 0; enemyNextBonus = 0; enemyIntent = describeEnemyIntent(chooseEnemyCard(enemyHand, enemyEnergy, playerHp, enemyHp)); screen = "battle"
                         }
                     }
                     TextButton(onClick = { screen = "home" }) { Text("بازگشت", color = Cream) }
@@ -130,7 +167,8 @@ fun SilverDuelApp() {
                     Text(message, color = Cream, fontSize = 13.sp)
                     Text("کارت آماده حریف: $enemyIntent  •  انرژی: $enemyEnergy  •  سپر: $enemyShield", color = Color(0xFF75B9E8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(12.dp))
-                    Text("کارت‌های دست تو", color = Gold, fontWeight = FontWeight.Bold)
+                    Text("کارت‌های دست تو  •  دسته: ${playerDrawPile.size}  •  دورریز: ${playerDiscardPile.size}", color = Gold, fontWeight = FontWeight.Bold)
+                    Text("دسته حریف: ${enemyDrawPile.size}  •  دورریز حریف: ${enemyDiscardPile.size}", color = Color.Gray, fontSize = 10.sp)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
                         items(hand) { card ->
                             CardTile(card, enabled = energy >= card.cost && playerHp > 0 && enemyHp > 0) {
@@ -183,6 +221,7 @@ fun SilverDuelApp() {
                                     }
                                 }
                                 hand = hand - card
+                                playerDiscardPile = playerDiscardPile + cards.first { it.name == card.name }
                                 if (enemyHp == 0) { message = "پیروز شدی! تمدن تو فاتح میدان شد."; if (campaignMode) {
                                     campaignUnlocked = maxOf(campaignUnlocked, (campaignMission + 1).coerceAtMost(5))
                                     if (!clearedMissions.split(",").contains(campaignMission.toString())) {
@@ -191,7 +230,7 @@ fun SilverDuelApp() {
                                         message += "  •  ۵۰ سکه پاداش گرفتی!"
                                     }
                                 } }
-                                else if (hand.isEmpty()) hand = cards.shuffled().take(5)
+                                else if (hand.isEmpty()) repeat(5) { drawPlayerCard()?.let { hand = hand + it } }
                             }
                         }
                     }
@@ -255,6 +294,7 @@ fun SilverDuelApp() {
                                         }
                                     }
                                     enemyHand = enemyHand - enemyCard
+                                    enemyDiscardPile = enemyDiscardPile + enemyCard
                                 } else {
                                     val rawDamage = if (playerHp <= 12) Random.nextInt(5, 8) else Random.nextInt(2, 5)
                                     val blocked = minOf(shield, rawDamage)
@@ -265,18 +305,21 @@ fun SilverDuelApp() {
                                 turn += 1
                                 energy = (energy + 2).coerceAtMost(10)
                                 enemyEnergy = (enemyEnergy + 2).coerceAtMost(10)
-                                if (enemyHand.size < 5) enemyHand = enemyHand + cards.random()
+                                if (enemyHand.size < 5) drawEnemyCard()?.let { enemyHand = enemyHand + it }
                                 if (playerHp == 0) message = "شکست خوردی؛ دوباره تلاش کن."
                                 else {
                                     enemyIntent = describeEnemyIntent(chooseEnemyCard(enemyHand, enemyEnergy, playerHp, enemyHp))
                                     message += " نوبت توست."
-                                    hand = (hand + applyCardUpgrade(cards.random(), upgradeData)).take(7)
+                                    drawPlayerCard()?.let { drawn ->
+                                        if (hand.size < 7) hand = hand + drawn
+                                        else playerDiscardPile = playerDiscardPile + cards.first { it.name == drawn.name }
+                                    }
                                 }
                             }
                         }
                     }
                     TextButton(onClick = { campaignMode = false; screen = "home" }) { Text("خروج از نبرد", color = Cream) }
-                    if (playerHp == 0 || enemyHp == 0) GoldButton("نبرد دوباره", Modifier.fillMaxWidth()) { playerHp = 30; enemyHp = if (campaignMode) 24 + campaignMission * 6 else 30; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; burnTurns = 0; enemyIntent = "آماده‌سازی"; enemyHand = cards.shuffled().take(5); enemyEnergy = 3; enemyShield = 0; enemyNextBonus = 0; hand = cards.shuffled().take(5); message = "نبرد تازه آغاز شد." }
+                    if (playerHp == 0 || enemyHp == 0) GoldButton("نبرد دوباره", Modifier.fillMaxWidth()) { playerHp = 30; enemyHp = if (campaignMode) 24 + campaignMission * 6 else 30; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; burnTurns = 0; enemyIntent = "آماده‌سازی"; resetCardPiles(); enemyEnergy = 3; enemyShield = 0; enemyNextBonus = 0; message = "نبرد تازه آغاز شد." }
                 }
                 "upgrade" -> {
                     Text("کارگاه ارتقای کارت", color = Gold, fontSize = 22.sp, fontWeight = FontWeight.Bold)
