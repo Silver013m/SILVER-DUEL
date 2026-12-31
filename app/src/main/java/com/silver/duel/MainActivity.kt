@@ -173,7 +173,7 @@ fun SilverDuelApp() {
                                 message = "پیروز شدی! اثر ویژه کارت دشمن را از پا درآورد."
                                 if (campaignMode) campaignUnlocked = maxOf(campaignUnlocked, (campaignMission + 1).coerceAtMost(5))
                             } else {
-                                val rawDamage = Random.nextInt(3, 7)
+                                val rawDamage = if (playerHp <= 12) Random.nextInt(6, 9) else Random.nextInt(3, 7)
                                 val blocked = minOf(shield, rawDamage)
                                 shield -= blocked
                                 val damage = rawDamage - blocked
@@ -181,12 +181,12 @@ fun SilverDuelApp() {
                                 turn += 1
                                 energy = (energy + 2).coerceAtMost(10)
                                 if (playerHp == 0) message = "شکست خوردی؛ دوباره تلاش کن."
-                                else { message = "حریف $rawDamage آسیب زد؛ سپر $blocked را دفع کرد. نوبت توست."; hand = (hand + cards.random()).take(7) }
+                                else { message = if (rawDamage >= 6) "حریف ضربه سنگین زد: $rawDamage آسیب؛ سپر $blocked را دفع کرد." else "حریف $rawDamage آسیب زد؛ سپر $blocked را دفع کرد. نوبت توست."; hand = (hand + cards.random()).take(7) }
                             }
                         }
                     }
                     TextButton(onClick = { campaignMode = false; screen = "home" }) { Text("خروج از نبرد", color = Cream) }
-                    if (playerHp == 0 || enemyHp == 0) GoldButton("نبرد دوباره", Modifier.fillMaxWidth()) { playerHp = 30; enemyHp = if (campaignMode) 24 + campaignMission * 6 else 30; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; hand = cards.shuffled().take(5); message = "نبرد تازه آغاز شد." }
+                    if (playerHp == 0 || enemyHp == 0) GoldButton("نبرد دوباره", Modifier.fillMaxWidth()) { playerHp = 30; enemyHp = if (campaignMode) 24 + campaignMission * 6 else 30; energy = 3; turn = 1; shield = 0; nextCardBonus = 0; burnDamage = 0; burnTurns = 0; hand = cards.shuffled().take(5); message = "نبرد تازه آغاز شد." }
                 }
                 "collection" -> {
                     Text("مجموعه کارت‌ها", color = Gold, fontSize = 22.sp)
